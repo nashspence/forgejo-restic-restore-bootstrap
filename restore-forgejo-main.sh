@@ -62,6 +62,7 @@ Useful optional environment or profile values:
   RESTORE_ROOT            restic restore target, default: $WORK_DIR/restic-restore
   CLONE_DIR               checkout destination, default: ./$FORGEJO_REPO_NAME or ./restored-repo
   VERIFY_ONLY=1           restore and verify the bare repo without checkout
+  RESTIC_READ_ONLY=1      restore without creating a repository lock
   FORCE_CHECKOUT=1        allow forced checkout into a non-empty target
   INSTALL_DEPS=0          fail instead of apt-installing missing OS packages
   DOWNLOAD_BOOTSTRAP_TOOLS=0
@@ -322,6 +323,7 @@ mapping = {
     "restic_cache_dir": "RESTIC_CACHE_DIR",
     "clone_dir": "CLONE_DIR",
     "verify_only": "VERIFY_ONLY",
+    "restic_read_only": "RESTIC_READ_ONLY",
     "force_checkout": "FORCE_CHECKOUT",
     "install_deps": "INSTALL_DEPS",
 }
@@ -425,11 +427,18 @@ validate_config() {
 
 restore_bare_repo() {
   local bare_repo="$1"
+  local restic_options=()
+
+  case "${RESTIC_READ_ONLY:-0}" in
+    0) ;;
+    1) restic_options+=(--no-lock) ;;
+    *) die "RESTIC_READ_ONLY must be 0 or 1" ;;
+  esac
 
   mkdir -p "$RESTORE_ROOT" "$RESTIC_CACHE_DIR"
 
   log "restoring Forgejo bare repo from restic snapshot: $SNAPSHOT"
-  restic restore "$SNAPSHOT" \
+  restic restore "$SNAPSHOT" "${restic_options[@]}" \
     --target "$RESTORE_ROOT" \
     --include "$FORGEJO_REPO_PATH"
 

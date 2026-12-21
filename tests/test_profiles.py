@@ -4,6 +4,8 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "restore-forgejo-main.sh"
@@ -54,6 +56,7 @@ snapshot="${1:-}"
 shift || true
 target=""
 include=""
+no_lock=0
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
     --target)
@@ -64,12 +67,17 @@ while [[ "$#" -gt 0 ]]; do
       include="$2"
       shift 2
       ;;
+    --no-lock)
+      no_lock=1
+      shift
+      ;;
     *)
       shift
       ;;
   esac
 done
 [[ -n "$snapshot" && -n "$target" && -n "$include" && -n "${FAKE_SNAPSHOT_ROOT:-}" ]] || exit 3
+[[ "$no_lock" == "${FAKE_EXPECT_NO_LOCK:-0}" ]] || exit 4
 mkdir -p "$target$(dirname "$include")"
 cp -a "$FAKE_SNAPSHOT_ROOT$include" "$target$include"
 """,
@@ -103,7 +111,8 @@ echo fake age-plugin-batchpass
     return args_file
 
 
-def test_plaintext_profile_restores_selected_repo(tmp_path: Path) -> None:
+@pytest.mark.parametrize("read_only", [False, True])
+def test_plaintext_profile_restores_selected_repo(tmp_path: Path, read_only: bool) -> None:
     include_path = "/repositories/example.git"
     snapshot_root = make_bare_repo(tmp_path, include_path)
     bin_dir = fake_restic_bin(tmp_path)
@@ -116,6 +125,7 @@ profiles:
     restic_repository: fake-restic-repo
     forgejo_repo_path: {include_path}
     forgejo_repo_name: ignored-default
+    restic_read_only: {str(read_only).lower()}
     clone_dir: {checkout}
     work_dir: {tmp_path / 'restore-work'}
     env:
@@ -129,6 +139,7 @@ profiles:
         env={
             "PATH": f"{bin_dir}:{os.environ['PATH']}",
             "FAKE_SNAPSHOT_ROOT": str(snapshot_root),
+            "FAKE_EXPECT_NO_LOCK": str(int(read_only)),
             "INSTALL_DEPS": "0",
         },
         cwd=tmp_path,

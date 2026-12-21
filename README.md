@@ -65,6 +65,7 @@ restore_root: /tmp/forgejo-restic-restore/restic-restore
 restic_cache_dir: /tmp/forgejo-restic-restore/restic-cache
 clone_dir: ./restored-repo
 verify_only: false
+restic_read_only: false
 force_checkout: false
 install_deps: true
 env:
@@ -75,6 +76,10 @@ env:
 
 Uppercase environment-style keys are also accepted, and `env`, `backend_env`,
 and `restic_env` mappings are exported for the restore process.
+
+Use `restic_read_only: true` for a scoped read-only recovery credential.
+Run that restore outside retention and repair operations because it uses no
+repository lock.
 
 ## Environment-Only Use
 
@@ -99,6 +104,7 @@ SNAPSHOT=latest                        # restic snapshot selector
 WORK_DIR=/tmp/forgejo-restic-restore   # restore workspace
 CLONE_DIR="$PWD/restored-repo"          # checkout destination
 VERIFY_ONLY=1                          # restore and verify bare repo only
+RESTIC_READ_ONLY=1                     # restore with a scoped read-only credential
 FORCE_CHECKOUT=1                       # allow checkout into a non-empty target
 INSTALL_DEPS=0                         # do not apt-install missing OS packages
 DOWNLOAD_BOOTSTRAP_TOOLS=0             # do not download pinned age/restic tools
